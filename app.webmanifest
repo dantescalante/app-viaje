@@ -1,0 +1,14 @@
+{
+  "name": "App Viaje",
+  "short_name": "App Viaje",
+  "lang": "es-MX",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#081552",
+  "theme_color": "#081552",
+  "icons": [
+    { "src": "icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icono-512-redondo.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
