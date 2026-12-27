@@ -14,3 +14,15 @@ self.addEventListener('fetch', e => {
     e.respondWith(Promise.race([red.catch(guardado), espera.then(r => r || red)]).then(r => r || Response.error()));
   } else { red.catch(() => {}); e.respondWith(guardado().then(r => r || red)); }
 });
+// Avisos de cambios. En iOS 18.4 o posterior el sistema los muestra solo; aquí se cubren las versiones anteriores y Android
+self.addEventListener('push', e => {
+  if (e.notification) return;
+  let n = {}; try { n = e.data.json().notification || {}; } catch (x) {}
+  e.waitUntil(self.registration.showNotification(n.title || 'App Viaje', { body: n.body || 'Hay cambios en un partido.', icon: 'icono-v2-192.png', lang: 'es-MX', data: n.navigate || './' }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const u = new URL(e.notification.data || './', self.registration.scope), j = Number((u.hash.match(/j=(\d+)/) || [])[1] || 0);
+  if (u.origin !== location.origin) return;
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(cs => cs.length ? cs[0].focus().then(c => c.postMessage({ j })) : self.clients.openWindow(u.href)));
+});

@@ -94,8 +94,9 @@ const ACTS=['Entrenamiento (CET)','Entrenamiento','Salida al Aeropuerto desde Ho
 const TIPOS=[[/t.?shirt|playera|polo|camiseta|jersey|tank/,'Playeras','Playera'],[/short|bermuda/,'Pants y shorts','Shorts'],[/pants|pantalon|jogger/,'Pants y shorts','Pants'],[/hoodie|sudadera|sueter|sweater/,'Chamarras y sudaderas','Sudadera'],[/jacket|chamarra|chaleco|rompevientos|cortaviento|abrigo|parka|chaqueta|anorak/,'Chamarras y sudaderas','Chamarra'],[/tenis|sneaker|shoe|zapat/,'Calzado','Tenis'],[/sandalia|chancla|slide/,'Calzado','Sandalias'],[/calceta|calcetin|sock/,'Calzado','Calcetas'],[/gorra|\bcap\b|visera|gorro|beanie/,'Gorras','Gorra'],[/mochila|backpack/,'Maletas y mochilas','Mochila'],[/carry|maleta/,'Maletas y mochilas','Maleta'],[/duffle|bag|bolsa|neceser|lonchera|cangurera/,'Maletas y mochilas','Maletín']];
 const SECC=[...new Set(TIPOS.map(t=>t[1])),'Otros'],tipo=x=>{const k=norm(x),t=TIPOS.find(t=>t[0].test(k));return t?[t[1],t[2]]:['Otros','']};
 const GRUPOS=[['Jugadores',[5,6,7]],['Cuerpo Técnico',[8,9,10]],['Staff',[11,12,13]]];
+const EXEC='https://script.google.com/macros/s/AKfycbzRTIrCU8BsSwYebK9BwiPpgn0aPaN8X9uJAOIl681XzpUabnnecwMpnCda7R7hT9ULMQ/exec';
 const api=async(f,...a)=>{let x;try{const c=new AbortController(),t=setTimeout(()=>c.abort(),f==='crear'?330000:60000);
- try{x=await(await fetch('https://script.google.com/macros/s/AKfycbzRTIrCU8BsSwYebK9BwiPpgn0aPaN8X9uJAOIl681XzpUabnnecwMpnCda7R7hT9ULMQ/exec',{method:'POST',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({k:CLAVE,f,d:a}),signal:c.signal})).json()}finally{clearTimeout(t)}}
+ try{x=await(await fetch(EXEC,{method:'POST',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({k:CLAVE,f,d:a}),signal:c.signal})).json()}finally{clearTimeout(t)}}
  catch(e){throw Object.assign(new Error('sin conexión'),{red:1})}
  if(x.clave){try{localStorage.setItem('avg-baja',CLAVE)}catch(e){}pideClave('Este acceso ya no está activo. Pide uno nuevo a Dante y pega aquí tu enlace.');throw new Error('clave no activa')}if(x.error)throw new Error(x.error);return x.r};
 // Si el celular se bloquea o cambia de red mientras se crea un documento, Google lo sigue haciendo: aquí se confirma que ya quedó
@@ -122,7 +123,11 @@ const pendiente=()=>D?Object.keys(dif(plano(D),base)).length:0;
 const recibe=d=>{if(!fresco)aviso='';fresco=true;guarda('j'+d.num,d);const p=D&&D.num===d.num?dif(plano(D),base):{};base=plano(d);D=d;aplica(D,p);const o=L.find(x=>x.num===d.num);if(o){o.r={fecha:d.v.fecha,hora:d.v.hora,hotel:d.v.hotel,ciudad:d.v.ciudad};guarda('lista',L)}if(cerrada())pinta(1);else estado();if(Object.keys(p).length){clearTimeout(reloj);reloj=setTimeout(manda,600)}};
 const manda=()=>{clearTimeout(reloj);if(guardando)return guardando.then(()=>pendiente()&&!aviso?manda():0);if(!D||!pendiente())return Promise.resolve();
  const env=plano(D),c=dif(env,base),j=num,o={};Object.keys(c).forEach(k=>{o[k]=JSON.parse(c[k])});ver++;aviso='';
- guardando=api('guardar',j,o).then(d=>{guardando=null;if(j===num){base=Object.assign({},base,c);recibe(d)}},e=>{guardando=null;aviso='No se guardó: '+(e.message||'sin conexión');const x=document.getElementById('toast');if(x)x.hidden=true;estado()});estado();return guardando};
+ guardando=api('guardar',j,o).then(d=>{guardando=null;if(j===num){base=Object.assign({},base,c);recibe(d)}luego(d);if(document.hidden&&avisar)avisa(avisar,1)},e=>{guardando=null;aviso='No se guardó: '+(e.message||'sin conexión');const x=document.getElementById('toast');if(x)x.hidden=true;estado()});estado();return guardando};
+// Avisos a los demás: un minuto después del último cambio, o al salir de la app
+let avisar=0,avisarT=0;
+const avisa=(j,espera)=>{avisar=0;clearTimeout(avisarT);fetch(EXEC,{method:'POST',credentials:'omit',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({k:CLAVE,f:'avisa',d:[j,!!espera]})}).catch(()=>{})};
+const luego=d=>{if(!d.pa)return;if(avisar&&avisar!==d.num)avisa(avisar);avisar=d.num;clearTimeout(avisarT);avisarT=setTimeout(()=>avisa(d.num),60000)};
 const libre=()=>!guardando&&!creando&&!pendiente();
 const refresca=()=>{if(document.hidden)return;if(!num)return;if(!D||!libre()||!cerrada())return;const j=num,z=ver;api('jornada',j).then(d=>{if(j===num&&z===ver&&libre()&&cerrada())recibe(d)},()=>{})};
 
@@ -196,9 +201,13 @@ const pase=()=>{const o=O(),v=D.v,g=va().length,c=cuartos(),vu=D.local?null:D.f[
 const sk=h=>`<div class="sk" style="height:${h}px;border-radius:16px;margin-bottom:12px"></div>`;
 // Abierta en Safari del iPhone y no desde su ícono: explica cómo instalarla
 const guia=()=>navigator.standalone===false&&!lee('sinicono')?`<div class="guia"><b>Agrégala a tu pantalla de inicio</b><ol><li>Toca <b>Compartir</b>. Si no lo ves, está en el menú de la página, el botón <b>···</b></li><li>Baja y elige <b>Agregar a Inicio</b></li><li>Deja activado <b>Abrir como app web</b> y toca <b>Agregar</b></li><li>Cierra Safari y ábrela desde su ícono</li></ol><button data-a="sinicono">Ahora no</button></div>`:'';
+const avPuede=()=>'PushManager'in window&&'Notification'in window&&'serviceWorker'in navigator&&navigator.standalone!==false,avOn=()=>avPuede()&&Notification.permission==='granted'&&!!lee('avisos');
+// El permiso de Apple puede renovarse: se confirma una vez al día al abrir la app
+const avRevisa=async()=>{const x=lee('avisos');if(!avOn()||!D||!D.av||x.d===hoy())return;const r=await navigator.serviceWorker.ready,s=await r.pushManager.getSubscription()||await avPide(r);await api('avisos','alta',s.toJSON());guarda('avisos',{d:hoy()})};
+const avPide=r=>r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(D.av.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))});
 const P={
 inicio(){const f=L.filter(x=>x.num!==num);return`<header><div class="top" style="--e:58px">${tigre}<div><b>Operaciones</b>${st0}</div><button class="cir" data-a="jornadas" aria-label="Calendario">${ic('cal')}</button></div></header><main class="casa">${guia()}${!D?sk(400)+sk(56):pase()+'<div class="dos"><button class="go" data-a="ir" data-v="docs">Documentos</button><button class="go two" data-a="ir" data-v="resumen">Ver resumen</button></div>'}
-<h2>Otros partidos</h2><div class="tira">${f.map(x=>`<button class="jor" data-a="abre" data-v="${x.num}"><small>${jc(x)+(x.c||x.p?'':x.v?', visita':', casa')}</small>${escudo(x.rival)}<b>${esc(x.rival)}</b><small>${corta(x.r&&x.r.fecha)}</small></button>`).join('')}</div>${D&&D.yo==='Dante'?'<button class="btn two" style="margin-top:22px" data-a="accesos">Personas con acceso</button>':''}</main>`},
+<h2>Otros partidos</h2><div class="tira">${f.map(x=>`<button class="jor" data-a="abre" data-v="${x.num}"><small>${jc(x)+(x.c||x.p?'':x.v?', visita':', casa')}</small>${escudo(x.rival)}<b>${esc(x.rival)}</b><small>${corta(x.r&&x.r.fecha)}</small></button>`).join('')}</div>${D&&D.av?`<button class="btn two" style="margin-top:22px" data-a="avisos">${avOn()?'Notificaciones':'Activar notificaciones'}</button>`:''}${D&&D.yo==='Dante'?'<button class="btn two" style="margin-top:12px" data-a="accesos">Personas con acceso</button>':''}</main>`},
 cal(){const p=proximo(),hayC=L.some(x=>x.c),T=hayC?torneo||(O().c?'c':'l'):'l';return`<header class="${hayC?'t':''}"><div class="top"><div><b>Calendario</b>${num?`<div class="st">${T==='c'?'Concacaf Champions Cup 2027':'Clausura 2027'}</div>`:st0}</div>${num?`<button class="cir" data-a="ir" data-v="inicio" aria-label="Cerrar">${ic('x')}</button>`:''}</div>${hayC?`<div class="tabs">${[['l','Liga MX'],['c','Concacaf']].map(t=>`<button data-a="torneo" data-v="${t[0]}" class="${t[0]===T?'on':''}" aria-pressed="${t[0]===T}">${t[1]}</button>`).join('')}</div>`:''}</header><main>${L.filter(x=>T==='c'?x.c:!x.c).map(x=>`<button class="card par ${x.num===num?'on':''}" data-a="abre" data-v="${x.num}"><small>${jor(x)}<span class="pil ${x.num===p?'falta':''}">${x.num===p?'Próximo, ':''}${x.v?'visitante':'local'}</span></small><div>${lados(x,`<div><b>${esc(x.rival)}</b><small>${corta(x.r&&x.r.fecha)}${x.r&&x.r.hora?', '+esc(x.r.hora):''}</small></div>`)}</div></button>`).join('')}</main>`},
 datos(){const v=D.v;return cab('Hotel y fechas','Se usa en todos los documentos.',1)+`<div class="card">${Object.keys(VIAJE).map(k=>fila('dato','v|'+k,VIAJE[k],/ini|fin|fecha/.test(k)?may(dia(v[k])||''):k==='hora'&&v[k]?v[k]+' h':v[k],'',ICD[k])).join('')}</div>${sig()}</main>`},
 gente(){return cab('Convocados',n(va().length,'persona marcada','personas marcadas')+'. Toca un nombre para cambiarlo.',1)+`<input class="in" id="q" type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre" value="${esc(q)}"><div id="lista">${gente()}</div><button class="btn two" data-a="copiar">Copiar los del partido anterior</button>${sig()}</main>`},
@@ -224,7 +233,10 @@ const cierra=()=>{const v=document.getElementById('velo');if(v)v.hidden=true;htm
 const val=k=>document.getElementById(k).value.trim();
 const abre=j=>{num=j;pag='inicio';q='';aviso='';fresco=false;D=lee('j'+j);base=D?plano(D):{};pinta();const z=++ver;api('jornada',j).then(d=>{if(j===num&&!fresco&&z===ver)recibe(d)},e=>{if(j===num&&!fresco){aviso=D?'Sin conexión. Ves lo último guardado en este celular.':'No pude abrir la jornada: '+(e.message||'sin conexión');estado()}})};
 const proximo=()=>{const c=L.filter(o=>!o.p&&o.num!==99&&o.r&&o.r.fecha>=hoy()).sort((a,b)=>a.r.fecha<b.r.fecha?-1:1)[0];return c&&c.num};
-const inicio=()=>{pinta();const p0=proximo();if(p0)abre(p0);api('inicio').then(l=>{l.forEach(o=>{const v=L.find(x=>x.num===o.num);if(!o.r&&v)o.r=v.r});L=l;guarda('lista',L);if(num&&cerrada())pinta(1);
+// Al tocar un aviso se abre su partido (#j=2)
+const delAviso=()=>{const j=+((location.hash.match(/[#&]j=(\d+)/)||[])[1]||0);if(j)history.replaceState(null,'',location.pathname+location.search);return j};
+const alAviso=()=>{const j=delAviso();if(!j||!CLAVE)return;if(document.getElementById('visor'))document.getElementById('visor').querySelector('.cir').click();cierra();if(j===num){pag='inicio';pinta();refresca()}else X.abre(j)};
+const inicio=()=>{pinta();const p0=delAviso()||proximo();if(p0)abre(p0);api('inicio').then(l=>{l.forEach(o=>{const v=L.find(x=>x.num===o.num);if(!o.r&&v)o.r=v.r});L=l;guarda('lista',L);if(num&&cerrada())pinta(1);
  Promise.all(l.filter(o=>!o.r||!o.r.fecha).map(o=>api('resumen',o.num).then(r=>{o.r=r},()=>{}))).then(()=>{guarda('lista',L);if(!num){const p=proximo();if(p)abre(p);else{pag='cal';pinta()}}})},e=>{if(!num){aviso='No pude leer tus jornadas: '+(e.message||'sin conexión');estado()}})};
 const crea=async(ks,seguro)=>{const j=num;aviso='';creando='Guardando...';pinta(1);await manda();if(aviso||pendiente()){creando='';return pinta(1)}const mal=[];
 for(let i=0;i<ks.length;i++){creando='Creando '+ks[i]+(ks.length>1?' ('+(i+1)+' de '+ks.length+')':'')+'. Puede tardar un minuto.';if(cerrada())pinta(1);estado();ver++;
@@ -288,6 +300,15 @@ gropa(f){const s=X.sel;X.ctienda();hace('Vestimenta guardada',()=>{D.r[f]=s})},
 igual(){if(!D.r[5].length&&!D.r[6].length)return dice('Elige primero la ropa de Jugadores');hace('Todos con la ropa de Jugadores',()=>[5,6,7].forEach(f=>{D.r[f+3]=[...D.r[f]];D.r[f+6]=[...D.r[f]]}))},
 crear(k){if(creando)return;crea(k==='*'?docs().map(d=>d[0]).filter(d=>!falta(d)&&['no','viejo'].includes(est(d))):[k])},seguro(k){cierra();crea([k],1)},
 sinicono(){guarda('sinicono',1);pinta(1)},
+// --- Notificaciones ---
+avisos(mal){const t='<h2>Notificaciones</h2>',ruta='<b>Ajustes</b> > <b>Notificaciones</b> > <b>App Viaje</b>';
+if(!avPuede())return hoja(t+'<p>Abre App Viaje desde su ícono en la pantalla de inicio. Desde Safari no se pueden activar.</p>');
+if(Notification.permission==='denied')return hoja(t+`<p>El permiso está apagado en este iPhone. Entra a ${ruta}, activa <b>Permitir notificaciones</b> y regresa aquí.</p><button class="go" data-a="avisos">Ya lo activé</button>`);
+if(!avOn())return hoja(t+`<p>Recibe un aviso cuando alguien más cambie vuelos, hotel, horarios, convocados o vestimenta.</p>${typeof mal==='string'&&mal?`<p class="w">${esc(mal)}</p>`:''}<button class="go" data-a="avon">Activar notificaciones</button>`);
+hoja(t+`<p>Activadas en este celular. Te avisan lo que cambien los demás, no lo que cambies tú.</p><button class="go" data-a="avprueba">Enviar una de prueba</button><div class="guia" style="margin-top:18px"><b>Cómo quieres verlas</b><ol><li>Entra a ${ruta}</li><li>Activa <b>Pantalla bloqueada</b>, <b>Centro de notificaciones</b> y <b>Tiras</b></li><li>En <b>Estilo de tira</b> elige <b>Temporal</b></li><li>En <b>Mostrar previsualizaciones</b> elige <b>Si está desbloqueado</b></li></ol></div><button class="btn two" data-a="avoff">Desactivar en este celular</button>`)},
+avon(v,b){b.disabled=true;b.textContent='Activando...';Notification.requestPermission().then(async p=>{if(p!=='granted')return X.avisos();const s=await avPide(await navigator.serviceWorker.ready);await api('avisos','alta',s.toJSON());guarda('avisos',{d:hoy()});pinta(1);X.avisos()}).catch(e=>X.avisos('No se pudo activar: '+(e.message||'sin conexión')))},
+avprueba(v,b){b.disabled=true;b.textContent='Llega en 10 segundos. Bloquea tu iPhone';api('avisos','prueba').then(n=>{b.textContent=n?'Enviada':'No se pudo enviar'},()=>{b.textContent='No se pudo enviar'}).then(()=>setTimeout(()=>{b.disabled=false;b.textContent='Enviar una de prueba'},4000))},
+avoff(){hoja('<h2>Notificaciones</h2><p>Desactivando...</p>');navigator.serviceWorker.ready.then(r=>r.pushManager.getSubscription()).then(async s=>{if(s){await api('avisos','baja',{endpoint:s.endpoint});await s.unsubscribe()}localStorage.removeItem('avg-avisos');pinta(1);X.avisos()}).catch(e=>hoja(`<h2>Notificaciones</h2><p class="w">${esc(e.message||'Sin conexión')}</p><button class="go" data-a="avoff">Volver a intentar</button>`))},
 // --- Accesos (solo Dante; el servidor lo comprueba) ---
 accesos(){hoja('<h2>Personas con acceso</h2><p>Leyendo...</p>');api('accesos').then(X.lista,X.fallo)},
 fallo(e){hoja(`<h2>Personas con acceso</h2><p class="w">${esc(e.message||'Sin conexión')}</p><button class="go" data-a="accesos">Volver a intentar</button>`)},
@@ -305,12 +326,13 @@ app.addEventListener('pointerdown',()=>{dedo=1});['pointerup','pointercancel'].f
 app.addEventListener('click',e=>{dedo=0;if(e.target.id==='velo')return X.cierra();const b=e.target.closest('[data-a]');if(b&&!b.disabled)X[b.dataset.a](b.dataset.v,b)});
 app.addEventListener('toggle',e=>{const k=e.target.dataset&&e.target.dataset.k;if(k!==undefined){if(e.target.open)abierta=k;else if(abierta===k)abierta=null}},true);
 app.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;document.getElementById('lista').innerHTML=gente();html=''}});
-document.addEventListener('visibilitychange',()=>document.hidden?manda():refresca());
+document.addEventListener('visibilitychange',()=>{if(document.hidden){manda();if(avisar)avisa(avisar,1)}else refresca()});
 setInterval(refresca,30000);
-const pideClave=t=>{num=0;D=null;L=[];CLAVE='';try{Object.keys(localStorage).filter(k=>/^avg-(clave|lista|j\d+)$/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
+const pideClave=t=>{num=0;D=null;L=[];CLAVE='';try{Object.keys(localStorage).filter(k=>/^avg-(clave|lista|avisos|j\d+)$/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
  app.innerHTML=html=`<div class="ini">${tigre}<div>Operaciones<br>Primer Equipo Varonil</div><form id="fc"><span>${t||'Pega aquí tu enlace o tu clave. Solo se pide una vez.'}</span><input id="clave" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Enlace o clave" placeholder="Enlace o clave"><button class="go">Entrar</button><span id="mal" role="alert"></span></form></div>`};
 app.addEventListener('submit',e=>{e.preventDefault();const k=DE(document.getElementById('clave').value);if(!k){document.getElementById('mal').textContent='Ese enlace no trae la clave completa.';return}CLAVE=k;try{localStorage.setItem('avg-clave',k)}catch(e){}app.innerHTML='';inicio()});
-window.addEventListener('hashchange',()=>{const k=DE(location.hash);if(k&&k!==CLAVE)location.reload()});
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.addEventListener('hashchange',()=>{const k=DE(location.hash);if(k&&k!==CLAVE)location.reload();alAviso()});
+if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.j){location.hash='j='+e.data.j}})}
+setTimeout(()=>avRevisa().catch(()=>{}),8000);
 if(CLAVE)inicio();else pideClave();
 }</script></body></html>
