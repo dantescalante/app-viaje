@@ -1,6 +1,6 @@
 // Guarda la página en el celular para que abra sin internet. Los datos de las jornadas no pasan por aquí.
-const CAJA = 'app-viaje-1';
-const BASE = ['./', 'app.webmanifest', 'icono-180.png', 'icono-192.png'];
+const CAJA = 'app-viaje-2';
+const BASE = ['./', 'app.webmanifest', 'icono-v2-180.png', 'icono-v2-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CAJA).then(c => c.addAll(BASE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CAJA).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
